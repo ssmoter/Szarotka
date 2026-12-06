@@ -101,13 +101,14 @@
                                 String64Base="{Binding Name.Img}">
                                 <CustomControls:StringImage.GestureRecognizers>
 
+                                    <DragGestureRecognizer DragStartingCommand="{Binding Source={RelativeSource AncestorType={x:Type VM:ListProductVM}}, Path=DragProductCommand, x:DataType=VM:ListProductVM}" DragStartingCommandParameter="{Binding .}" />
 
-                                    <DragGestureRecognizer DragStartingCommand="{Binding Source={x:Reference page}, Path=BindingContext.DragProductCommand}" DragStartingCommandParameter="{Binding .}" />
-
-                                    <DropGestureRecognizer DropCommand="{Binding Source={x:Reference page}, Path=BindingContext.DropProductCommand}" DropCommandParameter="{Binding .}" />
+                                    <DropGestureRecognizer DropCommand="{Binding Source={RelativeSource AncestorType={x:Type VM:ListProductVM}}, Path=DropProductCommand, x:DataType=VM:ListProductVM}" DropCommandParameter="{Binding .}" />
 
                                 </CustomControls:StringImage.GestureRecognizers>
                             </CustomControls:StringImage>
+
+
 
                             <Label
                                 Grid.Row="0"

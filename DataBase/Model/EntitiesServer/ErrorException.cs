@@ -1,13 +1,17 @@
-﻿using System.Text.Json;
+﻿using DataBase.Model.SourceGenerator;
+
+using System.Collections;
+using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace DataBase.Model.EntitiesServer
 {
-    [Serializable]
-    public class ErrorException(string? error, string message) : Exception(message)
+    public class ErrorException(string? error, string message) : AotSafeException(message)
     {
         public string Error { get; } = error is not null ? error : "";
         public override string Message { get; } = message;
+
     }
 
     public interface IValidationException
@@ -20,9 +24,9 @@ namespace DataBase.Model.EntitiesServer
         void Throw();
     }
 
-    [Serializable]
-    public class ValidationException : Exception, IValidationException
+    public class ValidationException : AotSafeException, IValidationException
     {
+
         public IList<Valid> ValidationErrors { get; private set; } = [];
 
         public void AddError(Valid valid)
@@ -37,7 +41,7 @@ namespace DataBase.Model.EntitiesServer
         }
         public string GetError()
         {
-            string json = JsonSerializer.Serialize([.. ValidationErrors], ValidJsonSerializerContext.Default.ValidArray);
+            string json = JsonSerializer.Serialize([.. ValidationErrors], SzarotkaJsonSerializerContext.Default.ValidArray);
             return json;
         }
         public void Throw()
@@ -77,13 +81,8 @@ namespace DataBase.Model.EntitiesServer
         }
     }
 
-    [JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true)]
-    [JsonSerializable(typeof(ValidationException.Valid[]))]
-    public partial class ValidJsonSerializerContext : JsonSerializerContext
-    { }
 
-
-    public class ValidationExceptionClient : Exception
+    public class ValidationExceptionClient : AotSafeException
     {
         public string Type { get; set; } = "";
         public string Title { get; set; } = "";
@@ -92,19 +91,40 @@ namespace DataBase.Model.EntitiesServer
         public string TraceId { get; set; } = "";
         public string RequestId { get; set; } = "";
         public string Detail { get; set; } = "";
+
         public ValidationException.Valid[] ValidationErrors { get; set; } = [];
+
+        // Pomocniczy model tylko na potrzeby serializacji JSON (nie dziedziczy po Exception)
+        public class Dto
+        {
+            public string Type { get; set; } = "";
+            public string Title { get; set; } = "";
+            public int Status { get; set; }
+            public string Instance { get; set; } = "";
+            public string TraceId { get; set; } = "";
+            public string RequestId { get; set; } = "";
+            public string Detail { get; set; } = "";
+        }
 
         public static Exception ThrowValidationException(string json)
         {
-            ValidationExceptionClient? ex = null;
             try
             {
-                ex = JsonSerializer.Deserialize(json, ValidationExceptionClientJsonSerializerContext.Default.ValidationExceptionClient);
-                if (ex is not null)
+                var dto = JsonSerializer.Deserialize(json, SzarotkaJsonSerializerContext.Default.Dto);
+                if (dto is not null)
                 {
-                    var errors = JsonSerializer.Deserialize(ex.Detail, ValidJsonSerializerContext.Default.ValidArray);
-                    ex.ValidationErrors = errors is not null ? errors : [];
-                    return ex;
+                    var errors = JsonSerializer.Deserialize(dto.Detail, SzarotkaJsonSerializerContext.Default.ValidArray);
+                    return new ValidationExceptionClient
+                    {
+                        Type = dto.Type,
+                        Title = dto.Title,
+                        Status = dto.Status,
+                        Instance = dto.Instance,
+                        TraceId = dto.TraceId,
+                        RequestId = dto.RequestId,
+                        Detail = dto.Detail,
+                        ValidationErrors = errors ?? []
+                    };
                 }
             }
             catch (Exception)
@@ -112,11 +132,28 @@ namespace DataBase.Model.EntitiesServer
             return new Exception(json);
         }
     }
-    [JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true)]
-    [JsonSerializable(typeof(ValidationExceptionClient))]
-    public partial class ValidationExceptionClientJsonSerializerContext : JsonSerializerContext
+
+
+
+
+
+
+
+
+
+
+    public abstract class AotSafeException : Exception
     {
+        protected AotSafeException() { }
+        protected AotSafeException(string? message) : base(message) { }
 
+        [JsonIgnore]
+        public new MethodBase? TargetSite => null;
+
+        [JsonIgnore]
+        public new Exception? InnerException => null;
+
+        [JsonIgnore]
+        public override IDictionary Data => new Dictionary<object, object>();
     }
-
 }

@@ -73,9 +73,10 @@ namespace Inventory.Pages.RangeDay.Controls
             }
             if (zakres)
             {
+                row++;
                 grid.AddRowDefinition(new RowDefinition() { Height = new GridLength(1, GridUnitType.Star) });
-                grid.Add(MainBorder(GetLabel("Zakres"), command), 0, row + 1);
-                grid.Add(GetBorder(), 0, row + 1);
+                grid.Add(MainBorder(GetLabel("Zakres"), command), 0, row);
+                grid.Add(GetBorder(), 0, row);
             }
 
             if (row == -1)
@@ -87,7 +88,7 @@ namespace Inventory.Pages.RangeDay.Controls
                 {
                     HorizontalOptions = new LayoutOptions(LayoutAlignment.End, false)
                 }
-                , 0, 0, row + 2, 1);
+                , 0, 0, row + 1, 1);
         }
         private static Image lastImage;
         private static string lastLabel = "";

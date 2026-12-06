@@ -40,4 +40,9 @@
 		<!-- Włącza pełną kompilację bindowań zawierających właściwość Source -->
 		<MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
 	</PropertyGroup>
+
+
+	<PropertyGroup Condition="'$(Configuration)' == 'ReleaseTest'">
+		<DefineConstants>$(DefineConstants);RELEASETEST</DefineConstants>
+	</PropertyGroup>
 </Project>

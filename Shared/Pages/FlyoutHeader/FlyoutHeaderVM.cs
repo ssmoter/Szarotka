@@ -94,9 +94,9 @@ namespace Shared.Pages.FlyoutHeader
         }
 
 
-        private CancellationTokenSource? _fadeOutCts;
+        private CancellationTokenSource _fadeOutCts = null;
 
-        private void _onCustomContent(IView? view)
+        private void _onCustomContent(IView view)
         {
             // 1. Zawsze wymuszaj wykonanie na głównym wątku UI
             if (!MainThread.IsMainThread)

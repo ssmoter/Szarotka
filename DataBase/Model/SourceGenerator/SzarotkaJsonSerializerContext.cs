@@ -2,11 +2,21 @@
 using DataBase.Model.EntitiesRoutes;
 using DataBase.Model.EntitiesServer;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using static DataBase.Model.EntitiesServer.ValidationException;
+
 namespace DataBase.Model.SourceGenerator;
 
+[UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Wlasciwosc TargetSite w klasie Exception nie jest potrzebna w JSON.")]
+
+[JsonSerializable(typeof(ErrorException))]
+[JsonSerializable(typeof(ValidationException))]
+[JsonSerializable(typeof(Valid))]
+[JsonSerializable(typeof(Valid[]))]
+[JsonSerializable(typeof(ValidationExceptionClient.Dto))]
 
 [JsonSerializable(typeof(IList<UpdateEnum>))]
 [JsonSerializable(typeof(UpdateEnum[]))]

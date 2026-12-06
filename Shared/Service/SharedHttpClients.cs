@@ -11,6 +11,11 @@ namespace Shared.Service
             services.AddHttpClient(MyHttpClientsType.Szarotka, client =>
             {
                 string urlSzarotka = configuration[$"HttpClients:{MyHttpClientsType.Szarotka}"];
+
+#if RELEASETEST
+                urlSzarotka = configuration[$"HttpClients:{MyHttpClientsType.SzarotkaTest}"];
+#endif
+
 #if DEBUG
 #if ANDROID
                 urlSzarotka = configuration[$"HttpClients:{MyHttpClientsType.SzarotkaDebugAndorid}"];
@@ -55,6 +60,7 @@ namespace Shared.Service
     public static class MyHttpClientsType
     {
         public static string Szarotka => "szarotka";
+        public static string SzarotkaTest => "szarotkaTest";
         internal static string SzarotkaDebugWin => "szarotkaDebugWin";
         internal static string SzarotkaDebugAndorid => "szarotkaDebugAndorid";
         public static string GoogleRoutes => "googleRoutes";
