@@ -44,21 +44,21 @@ namespace Server.Requests
                 _userValidation.PasswordIsNull(user.Password);
 
 
-                RegisterUser? dickUser = null;
+                RegisterUser? dicUser = null;
                 var passwordHash = Hash.PasswordSHA256(user.Password);
                 foreach (var item in DictionaryList.RegisterUser)
                 {
                     if (item.Value.user.Email == user.Email && item.Value.user.Password == passwordHash)
                     {
-                        dickUser = item.Value.user;
+                        dicUser = item.Value.user;
                     }
                 }
-                if (dickUser is not null)
+                if (dicUser is not null)
                 {
-                    if (_userValidation.AccountEmailIsNotConfirm(dickUser) == ServerEnums.Result.Error)
+                    if (_userValidation.AccountEmailIsNotConfirm(dicUser) == ServerEnums.Result.Error)
                     {
-                        var code = await _emailConfirmService.SendVerificationEmailCode(dickUser!, token);
-                        DictionaryList.RegisterUser.TryAdd(code.Code, (dickUser!, code));
+                        var code = await _emailConfirmService.SendVerificationEmailCode(dicUser!, token);
+                        DictionaryList.RegisterUser.TryAdd(code.Code, (dicUser!, code));
                     }
                 }
 

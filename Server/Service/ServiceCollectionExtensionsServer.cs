@@ -5,6 +5,8 @@ using DataBase.Validation;
 
 using MailKit.Net.Smtp;
 
+using Microsoft.IdentityModel.JsonWebTokens;
+
 using Server.Model;
 using Server.Requests;
 
@@ -48,16 +50,18 @@ namespace Server.Service
             services.AddScoped<ILoginUserRequests, LoginUserRequests>();
             services.AddScoped<IAuthenticationService, AuthenticationService>();
             services.AddScoped<IEmailConfirmService, EmailConfirmService>();
-            services.AddScoped<JSONWebTokensSettings>(options =>
+            services.AddSingleton<JsonWebTokenHandler>();
+            services.AddSingleton<JSONWebTokensSettings>(options =>
             {
-                return new JSONWebTokensSettings(
+                var webTokensSettings = new JSONWebTokensSettings(
                     configuration["JSONWebTokensSettings:Key"],
                     configuration["JSONWebTokensSettings:Issuer"],
                     configuration["JSONWebTokensSettings:Audience"],
                     configuration["JSONWebTokensSettings:DurationInAccessToken"],
                     configuration["JSONWebTokensSettings:DurationInRefreshTokenLong"],
                     configuration["JSONWebTokensSettings:DurationInRefreshTokenShort"]
-                    );
+                );
+                return webTokensSettings;
             });
             services.AddScoped<IEditUserService, EditUserService>();
             services.AddScoped<IEditUserRequests, EditUserRequests>();

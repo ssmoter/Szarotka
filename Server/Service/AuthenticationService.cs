@@ -1,17 +1,14 @@
-﻿
-using DataBase.Data;
+﻿using DataBase.Data;
 using DataBase.Model.EntitiesServer;
 
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 using Server.Model;
 
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-
 
 namespace Server.Service
 {
@@ -21,22 +18,35 @@ namespace Server.Service
         Task<User> AuthenticateAsyncRefresh(User request);
     }
 
-    public class AuthenticationService(JSONWebTokensSettings jSONWebTokensSettings, IAccessDataBaseAoT db, ILogger<AuthenticationService>? logger = null) : IAuthenticationService
+    public class AuthenticationService : IAuthenticationService
     {
-        private readonly JSONWebTokensSettings _jwtSettings = jSONWebTokensSettings;
-        private readonly IAccessDataBaseAoT _db = db;
-        private readonly JwtSecurityTokenHandler _handler = new();
-        private readonly ILogger<AuthenticationService> _logger = logger ?? NullLogger<AuthenticationService>.Instance;
+        private readonly JSONWebTokensSettings _jwtSettings;
+        private readonly IAccessDataBaseAoT _db;
+        private readonly JsonWebTokenHandler _handler;
+        private readonly ILogger<AuthenticationService> _logger;
 
-        public async Task<User> AuthenticateAsyncAccess(User request)
+        public AuthenticationService(
+            JSONWebTokensSettings jwtSettings,
+            IAccessDataBaseAoT db,
+            JsonWebTokenHandler handler,
+            ILogger<AuthenticationService> logger)
+        {
+            _jwtSettings = jwtSettings;
+            _db = db;
+            _handler = handler;
+            _logger = logger;
+        }
+
+        public Task<User> AuthenticateAsyncAccess(User request)
         {
             _logger.LogInformation("AuthenticateAsyncAccess(User) started for userId={UserId}", request.Id);
-            JwtSecurityToken jwtSecurityToken = await GenerateToken(request);
 
-            request.AccessToken = _handler.WriteToken(jwtSecurityToken);
+            request.AccessToken = GenerateToken(request);
+
             _logger.LogInformation("AuthenticateAsyncAccess(User) generated token for userId={UserId}", request.Id);
-            return request;
+            return Task.FromResult(request);
         }
+
         public async Task<User> AuthenticateAsyncRefresh(User request)
         {
             _logger.LogInformation("AuthenticateAsyncRefresh(User) started for userId={UserId}", request.Id);
@@ -45,12 +55,15 @@ namespace Server.Service
             using var rng = RandomNumberGenerator.Create();
             rng.GetBytes(randomNumber);
 
-            var expired = request.RememberMe ? _jwtSettings.DurationInRefreshTokenLong : _jwtSettings.DurationInRefreshTokenShort;
+            var expired = request.RememberMe
+                ? _jwtSettings.DurationInRefreshTokenLong
+                : _jwtSettings.DurationInRefreshTokenShort;
+
             request.RefreshToken = new RefreshToken
             {
                 UserId = request.Id.ToString(),
                 Value = Convert.ToBase64String(randomNumber),
-                ExpireDate = request.RememberMe ? _db.TimeService.UtcNow().AddDays(expired).Ticks : _db.TimeService.UtcNow().AddDays(expired).Ticks
+                ExpireDate = _db.TimeService.UtcNow().AddDays(expired).Ticks
             };
 
             _logger.LogInformation("AuthenticateAsyncRefresh(User) Expire date for token={expired}", expired);
@@ -59,7 +72,7 @@ namespace Server.Service
             var deleteSql = $"DELETE FROM {nameof(RefreshToken)} WHERE {nameof(RefreshToken.ExpireDate)} < @Now";
             await _db.DbAsyncAoT.ExecuteAsync(deleteSql, param: new() { ["Now"] = deleteTime });
 
-            var insertSql = $"INSERT INTO {nameof(RefreshToken)} ({nameof(RefreshToken.Value)}, {nameof(RefreshToken.ExpireDate)},{nameof(RefreshToken.UserId)}) VALUES (@{nameof(RefreshToken.Value)}, @{nameof(RefreshToken.ExpireDate)}, @{nameof(RefreshToken.UserId)})";
+            var insertSql = $"INSERT INTO {nameof(RefreshToken)} ({nameof(RefreshToken.Value)}, {nameof(RefreshToken.ExpireDate)}, {nameof(RefreshToken.UserId)}) VALUES (@{nameof(RefreshToken.Value)}, @{nameof(RefreshToken.ExpireDate)}, @{nameof(RefreshToken.UserId)})";
             await _db.DbAsyncAoT.ExecuteAsync(insertSql, param: new()
             {
                 [nameof(RefreshToken.Value)] = request.RefreshToken.Value,
@@ -71,54 +84,45 @@ namespace Server.Service
             return request;
         }
 
-
-        private async Task<JwtSecurityToken> GenerateToken(User user)
+        private string GenerateToken(User user)
         {
             _logger.LogInformation("GenerateToken started for userId={UserId}", user.Id);
-            //var userClaims = await _userManager.GetClaimsAsync(user);
-            //var roles = await _userManager.GetRolesAsync(user);
 
-            //var roleClaims = new List<Claim>();
-
-            //for (int i = 0; i < roles.Count; i++)
-            //{
-            //    roleClaims.Add(new Claim(ClaimTypes.Role, roles[i]));
-            //}
-
-            var claims = new[]
+            var claims = new List<Claim>
             {
-                new Claim(JwtRegisteredClaimNames.Sub, user.Name),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
-                new Claim(JwtRegisteredClaimNames.Email, user.Email),
-                new Claim(JwtRegisteredClaimNames.PhoneNumber, user.PhoneNumber),
-                new Claim(JwtRegisteredClaimNames.NameId, user.Id.ToString()),
-                new Claim(ClaimTypes.Role,user.UserType.ToString()),
-                new Claim(JwtRegisteredClaimNames.EmailVerified,user.IsEmailConfirm.ToString()),
-                new Claim(nameof(User.CreatedTicks),user.CreatedTicks.ToString()),
-                new Claim(nameof(User.UpdatedTicks),user.UpdatedTicks.ToString()),
-                new Claim(nameof(User.UserUpdatedId),user.UserUpdatedId.ToString()),
-                new Claim(nameof(User.IsDelete),user.IsDelete.ToString()),
-             };
-            //  .Union(userClaims)
-            //  .Union(roleClaims);
+                new(JwtRegisteredClaimNames.Sub, user.Name ?? string.Empty),
+                new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
+                new(JwtRegisteredClaimNames.PhoneNumber, user.PhoneNumber ?? string.Empty),
+                new(JwtRegisteredClaimNames.NameId, user.Id.ToString()),
+                new(ClaimTypes.Role, user.UserType.ToString()),
+                new(JwtRegisteredClaimNames.EmailVerified, user.IsEmailConfirm.ToString()),
+                new(nameof(User.CreatedTicks), user.CreatedTicks.ToString()),
+                new(nameof(User.UpdatedTicks), user.UpdatedTicks.ToString()),
+                new(nameof(User.UserUpdatedId), user.UserUpdatedId.ToString()),
+                new(nameof(User.IsDelete), user.IsDelete.ToString()),
+            };
 
-            var symmetricSecurityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Key));
+            _logger.LogInformation("GenerateToken Issuer={Issuer}, Audience={Audience}", _jwtSettings.Issuer, _jwtSettings.Audience);
+
+            var symmetricSecurityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Key.Trim()));
             var signingCredentials = new SigningCredentials(symmetricSecurityKey, SecurityAlgorithms.HmacSha256);
 
-            var expires = _db.TimeService.UtcNow().AddMinutes(_jwtSettings.DurationInAccessToken);
+            var now = _db.TimeService.UtcNow();
+            var expires = now.AddMinutes(_jwtSettings.DurationInAccessToken);
 
+            var tokenDescriptor = new SecurityTokenDescriptor
+            {
+                Subject = new ClaimsIdentity(claims),
+                NotBefore = now,
+                IssuedAt = now,
+                Expires = expires,
+                Issuer = _jwtSettings.Issuer,
+                Audience = _jwtSettings.Audience,
+                SigningCredentials = signingCredentials
+            };
 
-            var jwtSecurityToken = new JwtSecurityToken(
-                issuer: _jwtSettings.Issuer,
-                audience: _jwtSettings.Audience,
-                claims: claims,
-                expires: expires,
-                signingCredentials: signingCredentials);
-
-            return await Task.FromResult(jwtSecurityToken);
+            return _handler.CreateToken(tokenDescriptor);
         }
-
-
-
     }
 }

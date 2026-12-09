@@ -386,3 +386,4 @@ FodyWeavers.xsd
 /DriversRoutesUnitTest/Development/szarotka_produkcyjna_RAM.db3
 /DriversRoutesUnitTest/Development/szarotka_produkcyjna.db3
 /Server/appsettings.json
+/Server/appsettings.Development.json

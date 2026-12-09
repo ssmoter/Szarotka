@@ -74,6 +74,15 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 
+builder.Configuration
+    .SetBasePath(AppContext.BaseDirectory)
+    .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
+    .AddEnvironmentVariables();
+
+
+
+
+
 var app = builder.Build();
 
 app.UseExceptionHandler();

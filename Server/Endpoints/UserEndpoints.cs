@@ -2,6 +2,7 @@
 
 using Microsoft.AspNetCore.Mvc;
 
+using Server.Model;
 using Server.Requests;
 
 namespace Server.Endpoints
@@ -36,11 +37,11 @@ namespace Server.Endpoints
             {
                 return await loginUserRequests.NewRefreshToken(refreshToken, token);
             });
-            user.MapPost("edit", async ([FromBody] User user, IEditUserRequests editUserRequests, HttpContext context, CancellationToken token = default) =>
+            user.MapPost("edit", async ([FromBody] User user, IEditUserRequests editUserRequests, HttpContext context, JSONWebTokensSettings jsonWebTokensSettings, CancellationToken token = default) =>
             {
                 var authorizationHeader = context.Request.Headers.Authorization.ToString();
                 var userToken = DataBase.Helper.ReadToken.RemoveBearer(authorizationHeader);
-                var tokenModel = DataBase.Helper.ReadToken.GetUserFromToken(userToken);
+                var tokenModel = await DataBase.Helper.ReadToken.ValidateAndGetUserServerAsync(userToken, jsonWebTokensSettings.Key);
 
                 user.Id = new Guid(tokenModel.user.Id.ToByteArray());
                 user.UserCreatedId = new Guid(tokenModel.user.Id.ToByteArray());

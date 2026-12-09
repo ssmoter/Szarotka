@@ -10,10 +10,12 @@ namespace Shared.Service
         {
             services.AddHttpClient(MyHttpClientsType.Szarotka, client =>
             {
-                string urlSzarotka = configuration[$"HttpClients:{MyHttpClientsType.Szarotka}"];
+                string urlSzarotka = "";
 
 #if RELEASETEST
                 urlSzarotka = configuration[$"HttpClients:{MyHttpClientsType.SzarotkaTest}"];
+#else
+                urlSzarotka = configuration[$"HttpClients:{MyHttpClientsType.Szarotka}"];
 #endif
 
 #if DEBUG

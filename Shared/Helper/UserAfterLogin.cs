@@ -5,6 +5,8 @@ using DataBase.Helper;
 using DataBase.Model.EntitiesServer;
 using DataBase.Model.SourceGenerator;
 
+using Microsoft.IdentityModel.Tokens;
+
 using Shared.Data;
 using Shared.Data.ServerHttpClients;
 
@@ -104,7 +106,7 @@ namespace Shared.Helper
 
         private static bool _tryToLogin = true;
 
-        public static async Task SetLoginUser(User token, bool validateLifetime = true)
+        public static async Task SetLoginUser(User token)
         {
             try
             {
@@ -112,7 +114,11 @@ namespace Shared.Helper
                 ArgumentNullException.ThrowIfNull(token);
                 await _auth.SaveTokensAsync(token.AccessToken, token.RefreshToken);
 
-                var (user, expires) = DataBase.Helper.ReadToken.GetUserFromToken(token.AccessToken, validateLifetime);
+                var (user, expires) = DataBase.Helper.ReadToken.GetUserFromTokenClient(token.AccessToken);
+                if (expires < _db.TimeService.UtcNow())
+                {
+                    throw new SecurityTokenExpiredException($"Token wygasł (ValidTo: {expires:u}).");
+                }
                 User = user;
                 Expires = expires;
                 IsLogin = true;
@@ -163,21 +169,20 @@ namespace Shared.Helper
                 User user = new();
                 if (!string.IsNullOrWhiteSpace(accessToken))
                 {
-                    (user, _) = DataBase.Helper.ReadToken.GetUserFromToken(accessToken, false);
+                    (user, var expires) = DataBase.Helper.ReadToken.GetUserFromTokenClient(accessToken);
                 }
                 if (!string.IsNullOrWhiteSpace(refreshToken.Value))
                 {
                     if (refreshToken.ExpireDate > _db.TimeService.UtcNow().Ticks)
                     {
                         user.RefreshToken = refreshToken;
-                        await SetLoginUser(user, false);
+                        await SetLoginUser(user);
                     }
                     else
                     {
                         user = await _loginHttp.RefreshToken(refreshToken);
                         await SetLoginUser(user);
                     }
-
                 }
             }
             catch (Exception ex)
