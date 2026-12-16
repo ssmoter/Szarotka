@@ -73,18 +73,26 @@ namespace Inventory.Data.InventoryApi
 
             var httpClient = _httpClientFactory.CreateClient(Shared.Service.MyHttpClientsType.Szarotka);
 
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressContent?.Grid));
 
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressContent?.Grid);
+            try
+            {
+                var response = await httpClient.DownloadAsync(
+                    url,
+                    progress => UpdateProgressBar.UpdateProgress(progressContent, progress),
+                    token);
+                response.HttpResponseMessage.EnsureSuccessStatusCode();
 
-            var response = await httpClient.DownloadAsync(url
-                , progress => UpdateProgressBar.UpdateProgress(progressContent, progress)
-                , token);
-
-            response.HttpResponseMessage.EnsureSuccessStatusCode();
-
-            var result = JsonSerializer.Deserialize(response.content, SzarotkaJsonSerializerContext.Default.DayArray);
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-            return result;
+                return await Task.Run(
+                    () => JsonSerializer.Deserialize(response.content, SzarotkaJsonSerializerContext.Default.DayArray),
+                    token) ?? throw new JsonException("Odpowiedź serwera z listą dni jest pusta.");
+            }
+            finally
+            {
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                    Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null));
+            }
         }
 
         public async Task<IList<Day>> GetDays(IList<Guid> Ids, UpdateProgressBar progressContent = null, CancellationToken token = default)
@@ -93,9 +101,10 @@ namespace Inventory.Data.InventoryApi
             string url = $"/inventory/days_from_ids";
 
             var httpClient = _httpClientFactory.CreateClient(Shared.Service.MyHttpClientsType.Szarotka);
-            var jsonContent = JsonSerializer.Serialize(Ids, SzarotkaJsonSerializerContext.Default.IListGuid);
+            var jsonContent = await Task.Run(() => JsonSerializer.Serialize(Ids, SzarotkaJsonSerializerContext.Default.IListGuid), token);
 
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressContent?.Grid);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressContent?.Grid));
             var response = await httpClient.PostWithProgressAsync(url, jsonContent
                 , progress => UpdateProgressBar.UpdateProgress(progressContent, progress)
                 , token);
@@ -103,13 +112,15 @@ namespace Inventory.Data.InventoryApi
 
             response.EnsureSuccessStatusCode();
 
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-            progressContent?.Title = "Pobieranie";
-            progressContent?.Description = "Anuluj";
-            progressContent?.ProgressBar.Progress = 0;
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
+                progressContent?.Title = "Pobieranie";
+                progressContent?.Description = "Anuluj";
+                progressContent?.ProgressBar.Progress = 0;
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressContent?.Grid);
+            });
             var contentLength = response.Content.Headers.ContentLength ?? 1;
-
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressContent?.Grid);
             using var download = await response.Content.ReadAsStreamAsync(token);
 
             var contentString = await HttpClientExtension.CheckProgress(progress => UpdateProgressBar.UpdateProgress(progressContent, progress),
@@ -118,8 +129,9 @@ namespace Inventory.Data.InventoryApi
 
             //var contentString = await response.Content.ReadAsStringAsync(token);
 
-            var result = JsonSerializer.Deserialize(contentString, SzarotkaJsonSerializerContext.Default.DayArray);
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
+            var result = await Task.Run(() => JsonSerializer.Deserialize(contentString, SzarotkaJsonSerializerContext.Default.DayArray), token);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null));
             return result;
         }
 

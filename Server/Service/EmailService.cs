@@ -1,4 +1,4 @@
-﻿using MailKit.Security;
+﻿using MailKit;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -58,8 +58,8 @@ namespace Server.Service
 
                 await client.AuthenticateAsync(cleanUser, cleanPass, token);
 
-                await client.SendAsync(messages, token);
-                await client.DisconnectAsync(true, token);
+                await client.SendAsync(messages, cancellationToken: token);
+                await client.DisconnectAsync(true, cancellationToken: token);
 
                 _logger.LogInformation("Mail wysłany pomyślnie!");
             }
@@ -109,7 +109,7 @@ namespace Server.Service
                     // Zabezpieczenie przed anulowaniem operacji w trakcie pętli
                     token.ThrowIfCancellationRequested();
 
-                    await client.SendAsync(message, token);
+                    await client.SendAsync(message, cancellationToken: token);
                 }
 
                 // Zamykamy bezpiecznie sesję po wysłaniu całej paczki

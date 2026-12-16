@@ -148,6 +148,7 @@ namespace Shared.Helper
                 {
                     await Toast.Make(ex.Message, CommunityToolkit.Maui.Core.ToastDuration.Long).Show();
                 });
+                _db.SaveLogExtension(ex);
             }
             catch (Exception ex)
             {

@@ -28,7 +28,7 @@ namespace Inventory.Data.InventoryApi
 
             Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressBar?.Grid);
 
-            var json = JsonSerializer.Serialize(day, DataBase.Model.SourceGenerator.SzarotkaJsonSerializerContext.Default.Day);
+            var json = await Task.Run(() => JsonSerializer.Serialize(day, DataBase.Model.SourceGenerator.SzarotkaJsonSerializerContext.Default.Day), token);
 
             var response = await httpClient.PostWithProgressAsync(url, json,
                 (progress) => { UpdateProgressBar.UpdateProgress(progressBar, progress); }
@@ -49,7 +49,7 @@ namespace Inventory.Data.InventoryApi
 
             Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressBar?.Grid);
 
-            var json = JsonSerializer.Serialize(days, DataBase.Model.SourceGenerator.SzarotkaJsonSerializerContext.Default.IListDay);
+            var json = await Task.Run(() => JsonSerializer.Serialize(days, DataBase.Model.SourceGenerator.SzarotkaJsonSerializerContext.Default.IListDay), token);
 
             var response = await httpClient.PostWithProgressAsync(url, json,
                 (progress) => { UpdateProgressBar.UpdateProgress(progressBar, progress); }

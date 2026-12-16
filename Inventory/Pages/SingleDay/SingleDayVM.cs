@@ -46,7 +46,7 @@ namespace Inventory.Pages.SingleDay
                 { }
             }
         }
-
+        IList<Cake> _deleteCakes = [];
         SingleDayM singleDayM;
         public SingleDayM SingleDayM
         {
@@ -264,14 +264,16 @@ namespace Inventory.Pages.SingleDay
 #if DEBUG
                 await Task.Delay(TimeSpan.FromSeconds(15), _sendHttpCancellationToken.Token);
 #else
-                 await Task.Delay(TimeSpan.FromMinutes(15), _sendHttpCancellationToken.Token);
+                await Task.Delay(TimeSpan.FromMinutes(15), _sendHttpCancellationToken.Token);
 #endif
             }
             var products = Day.Products.Where(x => x.Id != Guid.Empty);
             Day sendDay = new(Day)
             {
-                Products = [.. products]
+                Products = [.. products],
+                Cakes = [.. Day.Cakes, .. _deleteCakes],
             };
+            _deleteCakes.Clear();
             if (sendDay.Id == Guid.Empty)
             {
                 //guid jest dodawany tylko przy zapisie 
@@ -530,6 +532,8 @@ namespace Inventory.Pages.SingleDay
                 }
                 Day.Cakes.Remove(cake);
                 cake.IsDelete = true;
+                cake.IsSell = false;
+                _deleteCakes.Add(cake);
                 Day.CalculatePrice();
                 _saveInventoryAoT.SaveCake(cake, UserAfterLogin.User.Id.ToByteArray());
             }

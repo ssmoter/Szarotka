@@ -25,9 +25,10 @@ namespace DriversRoutes.Data.RouteApi
             var httpClient = _httpClientFactory.CreateClient(Shared.Service.MyHttpClientsType.Szarotka);
 
 
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressBar?.Grid);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressBar?.Grid));
 
-            var json = JsonSerializer.Serialize(customers, DataBase.Model.SourceGenerator.SzarotkaJsonSerializerContext.Default.CustomerRoutes);
+            var json = await Task.Run(() => JsonSerializer.Serialize(customers, DataBase.Model.SourceGenerator.SzarotkaJsonSerializerContext.Default.CustomerRoutes), token);
 
             var response = await httpClient.PostWithProgressAsync(url, json,
                 (progress) => { UpdateProgressBar.UpdateProgress(progressBar, progress); }
@@ -47,9 +48,10 @@ namespace DriversRoutes.Data.RouteApi
             var httpClient = _httpClientFactory.CreateClient(Shared.Service.MyHttpClientsType.Szarotka);
 
 
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressBar?.Grid);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressBar?.Grid));
 
-            var json = JsonSerializer.Serialize(customers, DataBase.Model.SourceGenerator.SzarotkaJsonSerializerContext.Default.IListCustomerRoutes);
+            var json = await Task.Run(() => JsonSerializer.Serialize(customers, DataBase.Model.SourceGenerator.SzarotkaJsonSerializerContext.Default.IListCustomerRoutes), token);
 
             var response = await httpClient.PostWithProgressAsync(url, json,
                 (progress) => { UpdateProgressBar.UpdateProgress(progressBar, progress); }

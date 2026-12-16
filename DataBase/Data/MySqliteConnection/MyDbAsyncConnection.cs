@@ -65,17 +65,7 @@ namespace DataBase.Data.MySqliteConnection
 
             await using var reader = await command.ExecuteReaderAsync(token);
 
-            object? ordinalsInstance = null;
-            if (reader.HasRows)
-            {
-                // Dynamiscznie szukamy Twojej zagnieżdżonej klasy indeksów (np. LogsOrdinals)
-                var ordinalsType = typeof(DbMappers).GetNestedType($"{typeof(T).Name}Ordinals");
-                if (ordinalsType != null)
-                {
-                    // Tworzymy klasę ordinals JEDEN raz przed pętlą – tu odpali się Twój GetOrdinal
-                    ordinalsInstance = Activator.CreateInstance(ordinalsType, reader);
-                }
-            }
+            object? ordinalsInstance = reader.HasRows ? DbMappers.CreateOrdinals<T>(reader) : null;
 
             // Błyskawiczna pętla bez narzutu na GetOrdinal
             while (await reader.ReadAsync(token))

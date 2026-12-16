@@ -50,6 +50,35 @@ public partial class DbMappers
         throw new InvalidOperationException($"Brak mappera dla typu {typeof(T).Name}.");
     }
 
+    public static object CreateOrdinals<T>(SqliteDataReader reader)
+    {
+        return typeof(T).Name switch
+        {
+            "Cake" => new CakeOrdinals(reader),
+            "Day" => new DayOrdinals(reader),
+            "Product" => new ProductOrdinals(reader),
+            "ProductName" => new ProductNameOrdinals(reader),
+            "ProductPrice" => new ProductPriceOrdinals(reader),
+            "ProductNameAndPrice" => new ProductNameAndPriceOrdinals(reader),
+            "CustomerRoutes" => new CustomerRoutesOrdinals(reader),
+            "CustomerRoutesFromQuery" => new CustomerRoutesFromQueryOrdinals(reader),
+            "ResidentialAddress" => new ResidentialAddressOrdinals(reader),
+            "Routes" => new RoutesOrdinals(reader),
+            "SelectedDayOfWeekRoutes" => new SelectedDayOfWeekRoutesOrdinals(reader),
+            "DayFromQuery" => new DayFromQueryOrdinals(reader),
+            "DataBaseVersion" => new DataBaseVersionOrdinals(reader),
+            "LogsModel" => new LogsModelOrdinals(reader),
+            "User" => new UserOrdinals(reader),
+            "RegisterUser" => new RegisterUserOrdinals(reader),
+            "LoginUser" => new LoginUserOrdinals(reader),
+            "ConfirmCode" => new ConfirmCodeOrdinals(reader),
+            "UpdateLog" => new UpdateLogOrdinals(reader),
+            "TableInfo" => new TableInfoOrdinals(reader),
+            "RefreshToken" => new RefreshTokenOrdinals(reader),
+            "HelperTable" => new HelperTableOrdinals(reader),
+            _ => throw new InvalidOperationException($"Brak indeksów kolumn dla typu {typeof(T).Name}.")
+        };
+    }
 
     // 1. INDEKSY DLA KLASY BAZOWEJ - wywołają GetOptionalOrdinal tylko raz (kolumny zgodne z BaseEntities)
     public class BaseOrdinals

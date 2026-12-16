@@ -52,15 +52,7 @@ namespace DataBase.Data.MySqliteConnection
 
             using var reader = command.ExecuteReader();
 
-            object? ordinalsInstance = null;
-            if (reader.HasRows)
-            {
-                var ordinalsType = typeof(DbMappers).GetNestedType($"{typeof(T).Name}Ordinals");
-                if (ordinalsType != null)
-                {
-                    ordinalsInstance = Activator.CreateInstance(ordinalsType, reader);
-                }
-            }
+            object? ordinalsInstance = reader.HasRows ? DbMappers.CreateOrdinals<T>(reader) : null;
 
             while (reader.Read())
             {

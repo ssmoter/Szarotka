@@ -1,45 +1,34 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 	<!-- ========================================================================= -->
 	<!-- KONFIGURACJA PROJEKTU I PLATFORM DOCELOWYCH                               -->
 	<!-- ========================================================================= -->
 	<PropertyGroup>
-		<TargetFrameworks>net10.0;net10.0-android;net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
-		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
-		<!-- Uncomment to also build the tizen app. You will need to install tizen by following this: https://github.com -->
-		<!-- <TargetFrameworks>$(TargetFrameworks);net8.0-tizen</TargetFrameworks> -->
-		<!--
-    <UseMaui>true</UseMaui>
-    -->
+		<TargetFrameworks>net11.0;net11.0-android;net11.0-ios;net11.0-maccatalyst</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
+
+		<UseMaui>true</UseMaui>
 		<SingleProject>true</SingleProject>
 		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
 		<MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">14.2</SupportedOSPlatformVersion>
-		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">14.0</SupportedOSPlatformVersion>
-		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
+
+		<!-- Zaktualizowane wersje systemów operacyjnych zgodne z .NET 11 -->
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">18.2</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">18.2</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
-		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'tizen'">6.5</SupportedOSPlatformVersion>
-		<StaticWebAssetsEnabled>true</StaticWebAssetsEnabled>
+
 		<Platforms>AnyCPU;x86;x64</Platforms>
 		<Configurations>Debug;Release;ReleaseTest</Configurations>
-	</PropertyGroup>
-
-	<PropertyGroup>
-		<!-- Analiza kompatybilności z Native AOT i mechanizmem przycinania (Trimming) -->
-		<IsAotCompatible>true</IsAotCompatible>
-		<EnableAotAnalyzer>true</EnableAotAnalyzer>
-		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
-		<EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
-
 	</PropertyGroup>
 
 	<!-- ========================================================================= -->
 	<!-- ZEWNĘTRZNE PAKIETY NUGET (ZALEŻNOŚCI REPOZYTORIUM)                        -->
 	<!-- ========================================================================= -->
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.120" />
-		<PackageReference Include="Microsoft.Maui.Controls.Compatibility" Version="10.0.120" />
+		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
 	</ItemGroup>
 
 	<!-- ========================================================================= -->
@@ -94,12 +83,4 @@
 			<Generator>MSBuild:Compile</Generator>
 		</MauiXaml>
 	</ItemGroup>
-
-	<!-- Nie hostujemy bezpośrednio Blazor static web assets w tym projekcie -->
-	<!-- Usuń PackageReference do Microsoft.AspNetCore.Components.WebView.Maui, jeśli projekt nie używa BlazorWebView -->
-	<!-- Definiujemy puste targety wymagane przez pakiet WebView.Maui, aby uniknąć błędu MSB4057
-  <Target Name="StaticWebAssetsPrepareForRun" />
-  <Target Name="StaticWebAssetsPrepareForPublish" />
-  <Target Name="LoadStaticWebAssetsPublishManifest" />
-  -->
 </Project>

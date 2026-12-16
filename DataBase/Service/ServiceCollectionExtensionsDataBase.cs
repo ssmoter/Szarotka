@@ -5,6 +5,8 @@ using DataBase.Data.Save;
 using DataBase.Model.EntitiesServer;
 using DataBase.Validation;
 
+using Microsoft.Extensions.DependencyInjection;
+
 namespace DataBase.Service
 {
     public static class ServiceCollectionExtensionsDataBase

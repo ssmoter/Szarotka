@@ -3,8 +3,6 @@ using DataBase.Model;
 using DataBase.Model.EntitiesInventory;
 using DataBase.Service;
 
-using System.Text.Json;
-
 namespace DataBase.Data.Save
 {
     public interface ISaveInventoryAoT
@@ -167,7 +165,6 @@ namespace DataBase.Data.Save
         }
         public async Task<UpdateLog> SaveDaysTransaction(IList<Day> days, bool isServer = false)
         {
-            byte[] copy = JsonSerializer.SerializeToUtf8Bytes(days, DataBase.Model.SourceGenerator.SzarotkaJsonSerializerContext.Default.IListDay);
             UpdateLog? firstLog = null;
             await using var tx = await _db.DbAsyncAoT.BeginTransactionAsync();
             try
@@ -219,8 +216,6 @@ namespace DataBase.Data.Save
             catch (Exception)
             {
                 await tx.RollbackAsync();
-                var fromCopy = JsonSerializer.Deserialize(copy, DataBase.Model.SourceGenerator.SzarotkaJsonSerializerContext.Default.IListDay)!;
-                days = fromCopy;
                 throw;
             }
 

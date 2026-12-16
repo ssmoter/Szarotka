@@ -53,15 +53,7 @@ public class MyDbAsyncTransaction : IMyDbAsyncTransaction
 
         await using var reader = await command.ExecuteReaderAsync();
 
-        object? ordinalsInstance = null;
-        if (reader.HasRows)
-        {
-            var ordinalsType = typeof(DbMappers).GetNestedType($"{typeof(T).Name}Ordinals");
-            if (ordinalsType != null)
-            {
-                ordinalsInstance = Activator.CreateInstance(ordinalsType, reader);
-            }
-        }
+        object? ordinalsInstance = reader.HasRows ? DbMappers.CreateOrdinals<T>(reader) : null;
 
         while (await reader.ReadAsync())
         {

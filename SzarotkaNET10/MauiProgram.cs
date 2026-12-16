@@ -30,7 +30,7 @@ namespace SzarotkaNET10
                     options.SetShouldSuppressExceptionsInConverters(true);
 
 #if WINDOWS
-                    options.SetShouldEnableSnackbarOnWindows(false);
+                    options.SetShouldEnableSnackbarOnWindows(true);
 #endif
                 })
                 .ConfigureFonts(fonts =>

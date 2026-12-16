@@ -565,23 +565,27 @@ public partial class ListOfPointsVM : ObservableObject, IQueryAttributable
     {
         IList<UpdateDifference> exists = [];
         IList<CustomerRoutes> customersToSave = [];
-        foreach (CustomerRoutes customer in result)
+        await Task.Run(async () =>
         {
-            (bool canUpdate, CustomerRoutes isExist) = await ModelsDifferences.Check(_get, customer, false);
-            if (canUpdate)
+            foreach (CustomerRoutes customer in result)
             {
-                customersToSave.Add(customer);
-            }
-            if (!canUpdate)
-            {
-                exists.Add(new UpdateDifference()
+                (bool canUpdate, CustomerRoutes isExist) = await ModelsDifferences.Check(_get, customer, false);
+                if (canUpdate)
                 {
-                    Update = isExist!,
-                    Server = customer
-                });
+                    customersToSave.Add(customer);
+                }
+                else
+                {
+                    exists.Add(new UpdateDifference()
+                    {
+                        Update = isExist!,
+                        Server = customer
+                    });
+                }
             }
-        }
-        await SaveCustomers(customersToSave, true);
+
+            await SaveCustomers(customersToSave, true);
+        });
         if (exists.Count > 0)
         {
             var navigationParameter = new Dictionary<string, object>
@@ -614,54 +618,49 @@ public partial class ListOfPointsVM : ObservableObject, IQueryAttributable
         using CancellationTokenSource cancellationTokenSource = new();
         try
         {
-            await Task.Run(async () =>
+            UpdateLog firstLocalLogToSend = await _updateLogService.SelectFirst(isServer: true,
+                                                                              DataBase.Model.UpdateEnum.CustomerRoutes);
+            IList<UpdateLog> localLogToSend = await _updateLogService.Select(firstLocalLogToSend.Id);
+
+            IList<CustomerRoutes> routesToSend = await _getHttp.GetCustomerRoutes([.. localLogToSend.Select(x => new Guid(x.UpdateId))]);
+
+            using var logsGet = UpdateProgressBar.CreatedUpdateProgressBar(
+                            title: "Anuluj"
+                            , description: "Pobieranie list logów"
+                            , icon: UpdateProgressBar.GetSyncImage()
+                            , rotateIcon: true
+                            , action: async () =>
+                            {
+                                cancellationTokenSource.Cancel();
+                                await Toast.Make("Anulowano pobieranie").Show();
+                                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
+                            });
+
+            IList<UpdateLog> logToDowloand = await _updateLogsHttp.GetLogs(firstLocalLogToSend.Id, logsGet, cancellationTokenSource.Token);
+            if (routesToSend.Any())
             {
+                var sendResponse = await SendData(routesToSend, forceUpdate: false, cancellationTokenSource);
+                await SendOnConflict(sendResponse);
+            }
 
-                UpdateLog firstLocalLogToSend = await _updateLogService.SelectFirst(isServer: true,
-                                                                                  DataBase.Model.UpdateEnum.CustomerRoutes);
-                IList<UpdateLog> localLogToSend = await _updateLogService.Select(firstLocalLogToSend.Id);
-
-                IList<CustomerRoutes> routesToSend = await _getHttp.GetCustomerRoutes([.. localLogToSend.Select(x => new Guid(x.UpdateId))]);
-
-                using var logsGet = UpdateProgressBar.CreatedUpdateProgressBar(
-                                title: "Anuluj"
-                                , description: "Pobieranie list logów"
-                                , icon: UpdateProgressBar.GetSyncImage()
-                                , rotateIcon: true
-                                , action: async () =>
-                                {
-                                    cancellationTokenSource?.Cancel();
-                                    await Toast.Make("Anulowano pobieranie").Show();
-                                    Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-                                });
-
-                IList<UpdateLog> logToDowloand = await _updateLogsHttp.GetLogs(firstLocalLogToSend.Id, logsGet, cancellationTokenSource.Token);
-                if (routesToSend.Any())
-                {
-                    var sendResponse = await SendData(routesToSend, forceUpdate: false, cancellationTokenSource);
-                    await SendOnConflict(sendResponse);
-                }
-
-                using var progressDownload = UpdateProgressBar.CreatedUpdateProgressBar(
-                                title: "Anuluj"
-                                , description: "Pobieranie list logów"
-                                , icon: UpdateProgressBar.GetSyncImage()
-                                , rotateIcon: true
-                                , action: async () =>
-                                {
-                                    cancellationTokenSource?.Cancel();
-                                    await Toast.Make("Anulowano pobieranie").Show();
-                                    Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-                                });
-                if (logToDowloand.Any())
-                {
-                    await _updateLogService.Insert(logToDowloand.LastOrDefault());
-                    IList<CustomerRoutes> dowloandCustomers = await _getHttp.GetCustomerRoutes([.. logToDowloand.Select(x => new Guid(x.UpdateId))], progressDownload, cancellationTokenSource.Token);
-                    await SaveCustomersFromDowloand(dowloandCustomers);
-                }
-                GetPointsFireAndForget(Route, lastSelectedDayOfWeekRoutes);
-
-            }, cancellationTokenSource.Token);
+            using var progressDownload = UpdateProgressBar.CreatedUpdateProgressBar(
+                            title: "Anuluj"
+                            , description: "Pobieranie list logów"
+                            , icon: UpdateProgressBar.GetSyncImage()
+                            , rotateIcon: true
+                            , action: async () =>
+                            {
+                                cancellationTokenSource.Cancel();
+                                await Toast.Make("Anulowano pobieranie").Show();
+                                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
+                            });
+            if (logToDowloand.Any())
+            {
+                await _updateLogService.Insert(logToDowloand.LastOrDefault());
+                IList<CustomerRoutes> dowloandCustomers = await _getHttp.GetCustomerRoutes([.. logToDowloand.Select(x => new Guid(x.UpdateId))], progressDownload, cancellationTokenSource.Token);
+                await SaveCustomersFromDowloand(dowloandCustomers);
+            }
+            GetPointsFireAndForget(Route, lastSelectedDayOfWeekRoutes);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
         {
@@ -696,20 +695,20 @@ public partial class ListOfPointsVM : ObservableObject, IQueryAttributable
         {
             await Toast.Make("Wczytywane wszystkich danych z danej trasy").Show();
 
-            await Task.Run(async () =>
-            {
-                var send = await GetPointsAsync(Route, new());
-                var resultMessage = await SendData(send, false, sourceToken);
+            var send = await GetPointsAsync(Route, new());
+            var resultMessage = await SendData(send, false, sourceToken);
 
-                await SendOnConflict(resultMessage);
-                resultMessage.EnsureSuccessStatusCode();
+            await SendOnConflict(resultMessage);
+            resultMessage.EnsureSuccessStatusCode();
 
-                GetPointsFireAndForget(Route, lastSelectedDayOfWeekRoutes);
-            }, sourceToken.Token);
+            GetPointsFireAndForget(Route, lastSelectedDayOfWeekRoutes);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
         {
             //HttpStatusCode.Conflict został obłużony wyżej jako zwrot danych do poprawy przy edycji
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception ex)
         {
@@ -735,31 +734,30 @@ public partial class ListOfPointsVM : ObservableObject, IQueryAttributable
         try
         {
             await Toast.Make("Rozpoczęto Pobieranie").Show();
-            await Task.Run(async () =>
-            {
 
-                using var progress = UpdateProgressBar.CreatedUpdateProgressBar(
-                                title: "Anuluj"
-                                , description: "Pobieranie listy punktów"
-                                , icon: UpdateProgressBar.GetSyncImage()
-                                , rotateIcon: true
-                                , action: async () =>
-                                {
-                                    sourceToken.Cancel();
-                                    await Toast.Make("Anulowano pobieranie listy punktów").Show();
-                                    Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-                                });
-                var result = await _getHttp.GetCustomerRoutes(Route.Id, new()
-                      , progress, sourceToken.Token);
+            using var progress = UpdateProgressBar.CreatedUpdateProgressBar(
+                            title: "Anuluj"
+                            , description: "Pobieranie listy punktów"
+                            , icon: UpdateProgressBar.GetSyncImage()
+                            , rotateIcon: true
+                            , action: async () =>
+                            {
+                                sourceToken.Cancel();
+                                await Toast.Make("Anulowano pobieranie listy punktów").Show();
+                                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
+                            });
+            var result = await _getHttp.GetCustomerRoutes(Route.Id, new()
+                  , progress, sourceToken.Token);
 
-                await SaveCustomersFromDowloand(result);
-                GetPointsFireAndForget(Route, lastSelectedDayOfWeekRoutes);
-
-            }, sourceToken.Token);
+            await SaveCustomersFromDowloand(result);
+            GetPointsFireAndForget(Route, lastSelectedDayOfWeekRoutes);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
         {
             //HttpStatusCode.Conflict został obłużony wyżej jako zwrot danych do poprawy przy edycji
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception ex)
         {

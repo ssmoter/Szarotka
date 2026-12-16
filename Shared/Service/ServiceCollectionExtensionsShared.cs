@@ -1,5 +1,4 @@
-﻿using MudBlazor.Services;
-
+﻿
 using Shared.Data;
 using Shared.Data.ServerHttpClients;
 using Shared.Helper;
@@ -17,7 +16,6 @@ namespace Shared.Service
     {
         public static IServiceCollection AddMyServiceShared(this IServiceCollection services)
         {
-            services.AddMudServices();
 
             services.AddScoped<ICreatedDataBase, CreatedDataBase>();
 

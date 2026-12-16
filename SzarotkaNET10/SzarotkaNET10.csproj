@@ -1,32 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
-		<TargetFrameworks>net10.0-android;net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
-		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+		<TargetFrameworks>net11.0-android;net11.0-ios;net11.0-maccatalyst</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
 
 		<OutputType>Exe</OutputType>
 		<RootNamespace>Szarotka</RootNamespace>
 		<UseMaui>true</UseMaui>
 		<SingleProject>true</SingleProject>
 		<ImplicitUsings>enable</ImplicitUsings>
-		<!--
-		<UseMauiBlazorWebView>true</UseMauiBlazorWebView>
-		<StaticWebAssetsEnabled>true</StaticWebAssetsEnabled>
-		<DisableStaticWebAssetsDevelopmentManifest>false</DisableStaticWebAssetsDevelopmentManifest>
-		-->
-
-		<EnableDefaultCssItems>false</EnableDefaultCssItems>
 		<Nullable>enable</Nullable>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
-		<!-- Nowa kompilacja XAML z generatorów kodu w .NET 10 (Rozwiązanie ostrzeżenia o trimmowaniu) -->
+		<!-- Kompilacja XAML (w .NET 11 Source Generation jest domyślne) -->
 		<MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
 		<XamlCompilation>Compile</XamlCompilation>
 
 		<!-- Opcje wspólne dla kompilacji niezależnej (Self-Contained) -->
 		<SelfContained>true</SelfContained>
 
-		<!-- Opcjonalne: Traktuj ostrzeżenia AOT jako błędy kompilacji (zablokuje build w przypadku problemów) -->
-		<!-- IL2026/IL2104: Ostrzeżenia trybu Trimming | IL3050/IL3056: Ostrzeżenia Native AOT -->
+		<!-- Traktuj ostrzeżenia AOT/Trimming jako błędy kompilacji -->
 		<WarningsAsErrors>$(WarningsAsErrors);IL2026;IL2104;IL3050;IL3056</WarningsAsErrors>
 
 		<!-- ROZWIĄZANIE BŁĘDU SQLITE: Wymuszenie spakowania bibliotek natywnych .so w trybie Debug -->
@@ -39,8 +31,8 @@
 		<ApplicationVersion>1</ApplicationVersion>
 		<WindowsPackageType>MSIX</WindowsPackageType>
 
-		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
-		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">18.2</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">18.2</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
 		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
@@ -58,16 +50,19 @@
 	</PropertyGroup>
 
 	<!-- ========================================================================= -->
-	<!-- KONFIGURACJA OPTYMALIZACJI I INTERPRETERA (.NET 10)                       -->
+	<!-- KONFIGURACJA OPTYMALIZACJI CORECLR (.NET 11)                              -->
 	<!-- ========================================================================= -->
 
 	<!-- Wspólne flagi optymalizacji dla trybów Release oraz ReleaseTest -->
 	<PropertyGroup Condition="'$(Configuration)' == 'Release' or '$(Configuration)' == 'ReleaseTest'">
 		<Optimize>true</Optimize>
-		<PublishTrimmed>true</PublishTrimmed>
-		<TrimMode>partial</TrimMode>
-		<RunAOTCompilation>false</RunAOTCompilation>
-		<UseInterpreter>false</UseInterpreter>
+
+		<!-- Przycinanie kodu (PublishTrimmed) TYLKO dla Androida oraz Windows -->
+		<PublishTrimmed Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">true</PublishTrimmed>
+		<TrimMode Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">partial</TrimMode>
+
+		<!-- CoreCLR ReadyToRun (zastępuje dawne RunAOTCompilation) -->
+		<PublishReadyToRun>true</PublishReadyToRun>
 
 		<!-- Rozbicie Fat APK na mniejsze pliki per architektura CPU -->
 		<AndroidCreatePackagePerAbi>false</AndroidCreatePackagePerAbi>
@@ -82,16 +77,14 @@
 
 	<!-- Dodatkowe specyficzne ustawienia TYLKO dla wersji ReleaseTest -->
 	<PropertyGroup Condition="'$(Configuration)' == 'ReleaseTest'">
-		<!-- Opcjonalny dodatkowy symbol kompilacji do zmian adresów API w kodzie C# -->
 		<DefineConstants>$(DefineConstants);TEST_ENV</DefineConstants>
 	</PropertyGroup>
 
-	<!-- Konfiguracja DEBUGOWANIA (Debug): Wyłączamy okrajanie kodu, włączamy interpreter do Hot Reload -->
+	<!-- Konfiguracja DEBUGOWANIA (Debug): Wyłączamy okrajanie kodu i R2R dla szybkiej kompilacji -->
 	<PropertyGroup Condition="'$(Configuration)' == 'Debug'">
 		<Optimize>false</Optimize>
-		<PublishTrimmed>false</PublishTrimmed>
-		<RunAOTCompilation>false</RunAOTCompilation>
-		<UseInterpreter>true</UseInterpreter>
+		<PublishTrimmed Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">false</PublishTrimmed>
+		<PublishReadyToRun>false</PublishReadyToRun>
 	</PropertyGroup>
 
 	<!-- ========================================================================= -->
@@ -103,9 +96,14 @@
 		<RuntimeIdentifiers>android-x64</RuntimeIdentifiers>
 	</PropertyGroup>
 
-	<!-- Tryby RELEASE / RELEASE-TEST: Budowanie pod procesory telefonów ARM (wsparcie dla Androida 7 i nowszych) -->
-	<PropertyGroup Condition="('$(Configuration)' == 'Release' or '$(Configuration)' == 'ReleaseTest') and $(TargetFramework.Contains('-android'))">
+	<!-- Tryb RELEASE: Budowanie pod procesory telefonów ARM (Android 7.0+) -->
+	<PropertyGroup Condition="'$(Configuration)' == 'Release' and $(TargetFramework.Contains('-android'))">
 		<RuntimeIdentifiers>android-arm;android-arm64</RuntimeIdentifiers>
+	</PropertyGroup>
+
+	<!-- Tryb RELEASE-TEST: Budowanie pod procesory telefonów ARM oraz emulator x64 -->
+	<PropertyGroup Condition="'$(Configuration)' == 'ReleaseTest' and $(TargetFramework.Contains('-android'))">
+		<RuntimeIdentifiers>android-arm;android-arm64;android-x64</RuntimeIdentifiers>
 	</PropertyGroup>
 
 	<!-- ========================================================================= -->
@@ -131,11 +129,12 @@
 		<!-- Domyślna ikona aplikacji (dla konfiguracji Debug i Release) -->
 		<MauiIcon Condition="'$(Configuration)' != 'ReleaseTest'" Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
 
-		<!-- Wyróżniająca się kolorystycznie ikona dla wersji ReleaseTest (np. czerwone/pomarańczowe tło) -->
+		<!-- Wyróżniająca się kolorystycznie ikona dla wersji ReleaseTest -->
 		<MauiIcon Condition="'$(Configuration)' == 'ReleaseTest'" Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#D32F2F" />
 
 		<!-- Splash Screen -->
 		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
 		<MauiImage Include="Resources\Images\ciasta\*" />
@@ -145,8 +144,10 @@
 		<MauiImage Include="Resources\Images\inne\*" />
 		<MauiImage Include="Resources\Images\pieczywo\*" />
 		<MauiImage Include="Resources\Images\torty\*" />
+
 		<!-- Custom Fonts -->
 		<MauiFont Include="Resources\Fonts\*" />
+
 		<!-- Raw Assets -->
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
@@ -164,13 +165,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.14" />
-		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.120" />
-		<PackageReference Include="Microsoft.Maui.Controls.Compatibility" Version="10.0.120" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.14" />
-		<!--
-		<PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="10.0.80" />
-		-->
+		<PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
 	</ItemGroup>
 
 	<!-- POPRAWKA RELACJI: Usunięto atrybut PrivateAssets="contentFiles", który blokował natywne pliki SQLite w folderze DataBase -->
@@ -216,11 +213,7 @@
 	</ItemGroup>
 	<ProjectExtensions>
 		<VisualStudio>
-			<UserProperties XamarinHotReloadDebuggerTimeoutExceptionSzarotkaNET10HideInfoBar="True" />
+			<UserProperties XamarinHotReloadDebuggerTimeoutExceptionSzarotkanet11HideInfoBar="True" />
 		</VisualStudio>
 	</ProjectExtensions>
-
-	<Target Name="StaticWebAssetsPrepareForRun" />
-	<Target Name="StaticWebAssetsPrepareForPublish" />
-	<Target Name="LoadStaticWebAssetsPublishManifest" />
 </Project>

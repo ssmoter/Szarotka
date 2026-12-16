@@ -42,13 +42,6 @@ namespace DataBase.Data.MySqliteConnection
         }
         public SqliteConnection CreateConnection()
         {
-            var connection = new SqliteConnection(_connectionString);
-            connection.Open();
-
-            // Wstrzykujemy brakujące parametry bazy, których builder nie obsługuje
-            using var command = connection.CreateCommand();
-
-            // Zwracamy nową instancję połączenia ze skonfigurowanym connection stringiem
             return new SqliteConnection(_connectionString);
         }
 

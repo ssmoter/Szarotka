@@ -20,8 +20,6 @@ using Inventory.Pages.SingleDayPreview.SingleDayPreviewPopUp;
 
 using Microsoft.Maui.Platform;
 
-using MudBlazor;
-
 using Shared.CustomControls.FromCode;
 using Shared.Data;
 using Shared.Data.File;
@@ -789,8 +787,8 @@ public partial class RangeDayVM : ObservableObject, IQueryAttributable, IDisposa
                 , result.Content.Headers.ContentLength ?? 1
                 , download);
 
-            UpdateDifference[] exists = System.Text.Json.JsonSerializer.Deserialize(
-                differenceJson, SzarotkaJsonSerializerContext.Default.UpdateDifferenceArray);
+            UpdateDifference[] exists = await Task.Run(() => System.Text.Json.JsonSerializer.Deserialize(
+                differenceJson, SzarotkaJsonSerializerContext.Default.UpdateDifferenceArray));
 
             if (exists.Length > 0)
             {
@@ -819,40 +817,47 @@ public partial class RangeDayVM : ObservableObject, IQueryAttributable, IDisposa
         Shell.Current.FlyoutIsPresented = true;
         Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressBar.Grid);
 
-        int progressInt = 0;
-        int count = result.Count;
+        const int saveBatchSize = 10;
         IList<Day> daysToSave = [];
-
-        foreach (Day day in result)
+        await Task.Run(async () =>
         {
-            if (!Shared.Pages.FlyoutHeader.FlyoutHeaderVM.IsCustomContentExist())
+            int progressInt = 0;
+            int count = result.Count;
+
+            foreach (Day day in result)
             {
-                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressBar.Grid);
+                (bool canUpdate, Day isExist) = await ModelsDifferences.Check(_get, day, false);
+                if (canUpdate)
+                {
+                    daysToSave.Add(day);
+                    if (daysToSave.Count >= saveBatchSize)
+                    {
+                        await SaveAll(daysToSave);
+                        daysToSave.Clear();
+                    }
+                }
+                else
+                {
+                    exists.Add(new UpdateDifference()
+                    {
+                        Update = isExist!,
+                        Server = day
+                    });
+                }
+
+                progressInt++;
+                UpdateProgressBar.UpdateProgress(progressBar, (double)progressInt / count);
             }
 
-            (bool canUpdate, Day isExist) = await ModelsDifferences.Check(_get, day, false);
-            if (canUpdate)
+            if (daysToSave.Count > 0)
             {
-                daysToSave.Add(day);
+                await SaveAll(daysToSave);
             }
-            if (!canUpdate)
-            {
-                exists.Add(new UpdateDifference()
-                {
-                    Update = isExist!,
-                    Server = day
-                });
-            }
-            progressInt++;
-            UpdateProgressBar.UpdateProgress(progressBar, (double)(progressInt / (double)count));
-        }
-        await SaveAll(daysToSave);
+        });
+
         if (exists.Count > 0)
         {
-            MainThread.BeginInvokeOnMainThread(async () =>
-            {
-                await Toast.Make("Popraw różnice").Show();
-            });
+            await Toast.Make("Popraw różnice").Show();
             var navigationParameter = new Dictionary<string, object>
                      {
                         { nameof(UpdateDifference), exists },
@@ -892,16 +897,13 @@ public partial class RangeDayVM : ObservableObject, IQueryAttributable, IDisposa
         using CancellationTokenSource cancellationTokenSource = new();
         try
         {
-            await Task.Run(async () =>
-            {
-                var allDays = await _get.Days(DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks, []);
+            var allDays = await _get.Days(DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks, []);
 
-                var result = await SendData([.. allDays], false, cancellationTokenSource);
+            var result = await SendData([.. allDays], false, cancellationTokenSource);
 
-                await SendOnConflict(result);
+            await SendOnConflict(result);
 
-                result.EnsureSuccessStatusCode();
-            }, cancellationTokenSource.Token);
+            result.EnsureSuccessStatusCode();
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
         {
@@ -932,17 +934,13 @@ public partial class RangeDayVM : ObservableObject, IQueryAttributable, IDisposa
         using CancellationTokenSource cancellationTokenSource = new();
         try
         {
-            await Task.Run(async () =>
-            {
-                var allDays = AllDays;
+            var allDays = AllDays;
 
+            var result = await SendData([.. allDays], false, cancellationTokenSource);
 
-                var result = await SendData([.. allDays], false, cancellationTokenSource);
+            await SendOnConflict(result);
 
-                await SendOnConflict(result);
-
-                result.EnsureSuccessStatusCode();
-            }, cancellationTokenSource.Token);
+            result.EnsureSuccessStatusCode();
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
         {
@@ -974,28 +972,25 @@ public partial class RangeDayVM : ObservableObject, IQueryAttributable, IDisposa
         using CancellationTokenSource cancellationTokenSource = new();
         try
         {
-            await Task.Run(async () =>
-                    {
-                        using var progress = UpdateProgressBar.CreatedUpdateProgressBar(
-                                    title: "Anuluj"
-                                    , description: "Pobieranie listy punktów"
-                                    , icon: UpdateProgressBar.GetSyncImage()
-                                    , rotateIcon: true
-                                    , action: async () =>
-                                    {
-                                        cancellationTokenSource?.Cancel();
-                                        await Toast.Make("Anulowano pobieranie listy punktów").Show();
-                                        Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-                                    });
+            using var progress = UpdateProgressBar.CreatedUpdateProgressBar(
+                        title: "Anuluj"
+                        , description: "Pobieranie listy punktów"
+                        , icon: UpdateProgressBar.GetSyncImage()
+                        , rotateIcon: true
+                        , action: async () =>
+                        {
+                            cancellationTokenSource.Cancel();
+                            await Toast.Make("Anulowano pobieranie listy punktów").Show();
+                            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
+                        });
 
-                        var result = await _getDayHttp.GetDays(from: DateTime.MinValue.Ticks, to: DateTime.MaxValue.Ticks, []
-                              , progress, cancellationTokenSource.Token);
+            var result = await _getDayHttp.GetDays(from: DateTime.MinValue.Ticks, to: DateTime.MaxValue.Ticks, []
+                  , progress, cancellationTokenSource.Token);
 
-                        cancellationTokenSource.Token.ThrowIfCancellationRequested();
+            cancellationTokenSource.Token.ThrowIfCancellationRequested();
 
-                        Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-                        await SaveDayFromDowloand(result);
-                    }, cancellationTokenSource.Token);
+            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
+            await SaveDayFromDowloand(result);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
         {
@@ -1028,28 +1023,25 @@ public partial class RangeDayVM : ObservableObject, IQueryAttributable, IDisposa
         using CancellationTokenSource cancellationTokenSource = new();
         try
         {
-            await Task.Run(async () =>
-            {
-                using var progress = UpdateProgressBar.CreatedUpdateProgressBar(
-                            title: "Anuluj"
-                            , description: "Pobieranie listy punktów"
-                            , icon: UpdateProgressBar.GetSyncImage()
-                            , rotateIcon: true
-                            , action: async () =>
-                            {
-                                cancellationTokenSource?.Cancel();
-                                await Toast.Make("Anulowano pobieranie listy punktów").Show();
-                                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-                            });
+            using var progress = UpdateProgressBar.CreatedUpdateProgressBar(
+                        title: "Anuluj"
+                        , description: "Pobieranie listy punktów"
+                        , icon: UpdateProgressBar.GetSyncImage()
+                        , rotateIcon: true
+                        , action: async () =>
+                        {
+                            cancellationTokenSource.Cancel();
+                            await Toast.Make("Anulowano pobieranie listy punktów").Show();
+                            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
+                        });
 
-                var result = await _getDayHttp.GetDays(from: PopupDate.From, to: PopupDate.To, userId: PopupDate.DriverId
-                      , progress, cancellationTokenSource.Token);
+            var result = await _getDayHttp.GetDays(from: PopupDate.From, to: PopupDate.To, userId: PopupDate.DriverId
+                  , progress, cancellationTokenSource.Token);
 
-                cancellationTokenSource.Token.ThrowIfCancellationRequested();
+            cancellationTokenSource.Token.ThrowIfCancellationRequested();
 
-                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-                await SaveDayFromDowloand(result);
-            }, cancellationTokenSource.Token);
+            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
+            await SaveDayFromDowloand(result);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
         {

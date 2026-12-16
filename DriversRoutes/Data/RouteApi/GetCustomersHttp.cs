@@ -39,7 +39,8 @@ namespace DriversRoutes.Data.RouteApi
 
             var httpClient = _httpClientFactory.CreateClient(Shared.Service.MyHttpClientsType.Szarotka);
 
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressContent?.Grid);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressContent?.Grid));
 
             var response = await httpClient.DownloadAsync(url.ToString()
                 , (double progress) => UpdateProgressBar.UpdateProgress(progressContent, progress)
@@ -47,9 +48,10 @@ namespace DriversRoutes.Data.RouteApi
 
             response.HttpResponseMessage.EnsureSuccessStatusCode();
 
-            var customer = JsonSerializer.Deserialize(response.content, SzarotkaJsonSerializerContext.Default.CustomerRoutesArray);
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-            return [.. customer];
+            var customer = await Task.Run(() => JsonSerializer.Deserialize(response.content, SzarotkaJsonSerializerContext.Default.CustomerRoutesArray), token);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null));
+            return await Task.Run(() => new ObservableCollection<CustomerRoutes>(customer), token);
         }
         public async Task<ObservableCollection<CustomerRoutes>> GetCustomerRoutes(Guid routeId, SelectedDayOfWeekRoutes day, UpdateProgressBar progressContent, CancellationToken token = default)
         {
@@ -71,7 +73,8 @@ namespace DriversRoutes.Data.RouteApi
                 }
                 url += $"selected_day={days[i]}";
             }
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressContent?.Grid);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(progressContent?.Grid));
 
             var response = await httpClient.DownloadAsync(url
                 , (double progress) => UpdateProgressBar.UpdateProgress(progressContent, progress)
@@ -79,9 +82,10 @@ namespace DriversRoutes.Data.RouteApi
 
             response.HttpResponseMessage.EnsureSuccessStatusCode();
 
-            var customer = JsonSerializer.Deserialize(response.content, SzarotkaJsonSerializerContext.Default.CustomerRoutesArray);
-            Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
-            return [.. customer];
+            var customer = await Task.Run(() => JsonSerializer.Deserialize(response.content, SzarotkaJsonSerializerContext.Default.CustomerRoutesArray), token);
+            await MainThread.InvokeOnMainThreadAsync(() =>
+                Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null));
+            return await Task.Run(() => new ObservableCollection<CustomerRoutes>(customer), token);
         }
 
     }

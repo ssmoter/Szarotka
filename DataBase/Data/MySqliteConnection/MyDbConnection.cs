@@ -41,17 +41,7 @@ namespace DataBase.Data.MySqliteConnection
             using var reader = command.ExecuteReader();
 
             // --- OPTYMALIZACJA PRZED PĘTLĄ (GetOrdinal uruchomi się tylko raz!) ---
-            object? ordinalsInstance = null;
-            if (reader.HasRows)
-            {
-                // Dynamicznie szukamy Twojej klasy indeksów (np. LogsOrdinals) w plikach partial
-                var ordinalsType = typeof(DbMappers).GetNestedType($"{typeof(T).Name}Ordinals");
-                if (ordinalsType != null)
-                {
-                    // Tworzymy obiekt indeksów - tu odpali się konstruktor z Twoim GetOrdinal
-                    ordinalsInstance = Activator.CreateInstance(ordinalsType, reader);
-                }
-            }
+            object? ordinalsInstance = reader.HasRows ? DbMappers.CreateOrdinals<T>(reader) : null;
 
             // --- ULTRA SZYBKA PĘTLA GŁÓWNA ---
             while (reader.Read())

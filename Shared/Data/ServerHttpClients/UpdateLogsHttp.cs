@@ -35,7 +35,7 @@ namespace Shared.Data.ServerHttpClients
 
             response.HttpResponseMessage.EnsureSuccessStatusCode();
 
-            var logs = JsonSerializer.Deserialize(response.content, SzarotkaJsonSerializerContext.Default.IListUpdateLog);
+            var logs = await Task.Run(() => JsonSerializer.Deserialize(response.content, SzarotkaJsonSerializerContext.Default.IListUpdateLog), token);
             Shared.Pages.FlyoutHeader.FlyoutHeaderVM.OnCustomContent(null);
             return logs;
         }

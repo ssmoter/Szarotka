@@ -6,14 +6,14 @@ ARG LAUNCHING_FROM_VS
 ARG FINAL_BASE_IMAGE=${LAUNCHING_FROM_VS:+aotdebug}
 
 # This stage is used when running from VS in fast mode (Default for Debug configuration)
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS base
 USER $APP_UID
 WORKDIR /app
 EXPOSE 8080
 
 
 # This stage is used to build the service project
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 # Install clang/zlib1g-dev dependencies for publishing to native
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -22,10 +22,10 @@ ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["Server/Server.csproj", "Server/"]
 COPY ["DataBase/DataBase.csproj", "DataBase/"]
-RUN dotnet restore "./Server/Server.csproj" -p:TargetFramework=net10.0
+RUN dotnet restore "./Server/Server.csproj" -p:TargetFramework=net11.0
 COPY . .
 WORKDIR "/src/Server"
-RUN dotnet build "./Server.csproj" -c $BUILD_CONFIGURATION -o /app/build -p:TargetFramework=net10.0
+RUN dotnet build "./Server.csproj" -c $BUILD_CONFIGURATION -o /app/build -p:TargetFramework=net11.0
 
 # This stage is used to publish the service project to be copied to the final stage
 FROM build AS publish
@@ -42,7 +42,7 @@ RUN apt-get update \
 USER app
 
 # This stage is used in production or when running from VS in regular mode (Default when not using the Debug configuration)
-FROM ${FINAL_BASE_IMAGE:-mcr.microsoft.com/dotnet/runtime-deps:10.0} AS final
+FROM ${FINAL_BASE_IMAGE:-mcr.microsoft.com/dotnet/runtime-deps:11.0} AS final
 WORKDIR /app
 EXPOSE 8080
 COPY --from=publish /app/publish .

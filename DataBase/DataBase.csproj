@@ -1,65 +1,55 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <!-- Konfiguracja TargetFrameworks -->
-    <!-- Jeśli budujemy serwer w chmurze (w kontenerze Linux), użyj tylko czystego .NET 10 -->
-    <TargetFrameworks Condition="'$(DOTNET_RUNNING_IN_CONTAINER)' == 'true'">net10.0</TargetFrameworks>
-    <!-- Jeśli budujemy lokalnie na komputerze (w Visual Studio), zostaw wszystkie platformy mobilne -->
-    <TargetFrameworks Condition="'$(DOTNET_RUNNING_IN_CONTAINER)' != 'true'">net10.0;net10.0-android;net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
-    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows')) and '$(DOTNET_RUNNING_IN_CONTAINER)' != 'true'">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
-
-    <!-- Ogólne ustawienia kompilacji -->
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Nakazuje kompilatorowi zachować właściwości obiektów anonimowych dla refleksji -->
-    <IlcRootAnonymousTypes>true</IlcRootAnonymousTypes>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-    <Platforms>AnyCPU;x86;x64</Platforms>
-
-    <!-- Wersje systemów operacyjnych (OS Platform Versions) -->
-    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
-    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">14.2</SupportedOSPlatformVersion>
-    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">14.0</SupportedOSPlatformVersion>
-    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'tizen'">6.5</SupportedOSPlatformVersion>
-    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
-    <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
-    <Configurations>Debug;Release;ReleaseTest</Configurations>
-  </PropertyGroup>
-
 	<PropertyGroup>
-		<!-- Analiza kompatybilności z Native AOT i mechanizmem przycinania (Trimming) -->
-		<IsAotCompatible>true</IsAotCompatible>
-		<EnableAotAnalyzer>true</EnableAotAnalyzer>
-		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
-		<EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+		<!-- Konfiguracja TargetFrameworks -->
+		<!-- Jeśli budujemy serwer w chmurze (w kontenerze Linux), użyj tylko czystego .NET 11 -->
+		<TargetFrameworks Condition="'$(DOTNET_RUNNING_IN_CONTAINER)' == 'true'">net11.0</TargetFrameworks>
+		<!-- Jeśli budujemy lokalnie na komputerze, zostaw wszystkie platformy -->
+		<TargetFrameworks Condition="'$(DOTNET_RUNNING_IN_CONTAINER)' != 'true'">net11.0;net11.0-android;net11.0-ios;net11.0-maccatalyst</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows')) and '$(DOTNET_RUNNING_IN_CONTAINER)' != 'true'">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
 
+		<!-- Ogólne ustawienia kompilacji -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<IlcRootAnonymousTypes>true</IlcRootAnonymousTypes>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<Platforms>AnyCPU;x86;x64</Platforms>
 
+		<!-- Zaktualizowane wersje systemów operacyjnych zgodne z .NET 11 -->
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">18.2</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">18.2</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+		<Configurations>Debug;Release;ReleaseTest</Configurations>
 	</PropertyGroup>
 
-  <!-- Paczki NuGet (posortowane alfabetycznie) -->
-  <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Maui" Version="15.0.1" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.120" />
-    <PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
-    <PackageReference Include="SQLitePCLRaw.bundle_green" Version="2.1.11" />
-    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
-    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3.android" Version="2.1.14" />
-    <PackageReference Include="SQLitePCLRaw.provider.e_sqlite3" Version="3.0.5" />
-	<PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
-  </ItemGroup>
+	<!-- Pakiety wspólne (dla serwera Linux i aplikacji MAUI) -->
+	<ItemGroup>
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+		<PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+		<PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.25.0" />
+		<PackageReference Include="sqlite-net-pcl" Version="1.11.285" />
+		<PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+		<PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
+		<PackageReference Include="SQLitePCLRaw.provider.e_sqlite3" Version="3.0.5" />
 
-  <!-- Foldery projektu -->
-  <ItemGroup>
-    <Folder Include="Handler\" />
-  </ItemGroup>
+	</ItemGroup>
 
-  <!-- Konfiguracja Linkera / Trimmera -->
-  <ItemGroup>
-    <TrimmerRootDescriptor Include="Illink.Descriptors.xml" />
-  </ItemGroup>
+	<!-- Pakiety specyficzne TYLKO dla platform mobilnych/desktopowych (pomijane na serwerze Linux) -->
+	<ItemGroup Condition="'$(TargetFramework)' != 'net11.0'">
+		<PackageReference Include="CommunityToolkit.Maui" Version="17.0.0" />
+		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
+	</ItemGroup>
+
+	<!-- Foldery projektu -->
+	<ItemGroup>
+		<Folder Include="Handler\" />
+	</ItemGroup>
+
+	<!-- Konfiguracja Linkera / Trimmera -->
+	<ItemGroup>
+		<TrimmerRootDescriptor Include="Illink.Descriptors.xml" />
+	</ItemGroup>
 
 </Project>

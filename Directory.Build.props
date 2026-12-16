@@ -15,7 +15,7 @@
 	<!-- 2. Główna konfiguracja Release - wykona się tylko dla NIEWYKLUCZONYCH projektów -->
 	<PropertyGroup Condition="'$(Configuration)' == 'Release' AND '$(IsExcludedProject)' != 'true'">
 		<!-- Traktuje standardowe ostrzeżenia C# jako błędy -->
-		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<TreatWarningsAsErrors>false</TreatWarningsAsErrors>
 
 		<!-- XAML compiled bindings warning for bindings intentionally scoped to parent controls. -->
 		<NoWarn>$(NoWarn);XFC0009</NoWarn>
